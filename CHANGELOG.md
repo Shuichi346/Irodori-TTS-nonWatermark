@@ -5,11 +5,13 @@
 ### Added
 
 - Integrated upstream through `f01c08c`, adding optional sampling progress and cancellation callbacks to RF, MeanFlow, and single-request and batch inference.
+- Added a Japanese README and language navigation between the English and Japanese documentation.
 
 ### Changed
 
 - Updated the locked macOS stack to PyTorch 2.15.0, TorchAudio 2.11.1, TorchCodec 1.0.0, and TorchAO 0.18.0. Aligned both dependency manifests and all backend extras with their stable-ABI compatibility ranges while retaining Python 3.13 and inference without SilentCipher.
 - Updated the existing backend locks to their available compatible releases, relaxed the obsolete XPU Triton pin, removed the legacy ROCm Triton package, and selected CPU TorchCodec wheels for Linux/Windows audio I/O.
+- Aligned the README with the fork's current setup, dependency ranges, watermark-free inference, batch API, and training tokenizer behavior. Recorded the fork's upstream-update preservation rules in `AGENTS.md`.
 
 ### Fixed
 

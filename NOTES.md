@@ -1,5 +1,9 @@
 # Notes
 
+## 2026-12-03 — Upstream update preservation rules
+
+`AGENTS.md` defines the fork's required contracts for future upstream updates: inference without SilentCipher, uv-based installation and execution, Python 3.13, the dependency ranges below, and the existing DACVAE mono decoder passthrough. Keep these rules when reconciling upstream changes; a new upstream dependency pin alone does not establish compatibility for this fork. The English and Japanese READMEs describe current setup and usage; implementation history and verification limits belong here or in `CHANGELOG.md`.
+
 ## 2026-12-03 — Latest compatible PyTorch audio stack
 
 The macOS lock now selects PyTorch 2.15.0, TorchAudio 2.11.1, TorchCodec 1.0.0, and TorchAO 0.18.0. Dependency ranges are `torch>=2.11.0,<2.16.0`, `torchaudio>=2.11.0,<2.12.0`, `torchcodec>=1.0.0,<1.1.0`, and optional `torchao>=0.18.0,<0.19.0`. [TorchAudio 2.11 uses PyTorch's stable ABI](https://docs.pytorch.org/audio/stable/installation.html), so matching torch/torchaudio minor versions is no longer required. [TorchCodec 1.0](https://github.com/meta-pytorch/torchcodec/releases/tag/v1.0.0) and [TorchAO 0.18](https://github.com/pytorch/ao/releases/tag/v0.18.0) also require PyTorch 2.11 or later. Bounds retain the currently evaluated release lines; uv.lock provides exact versions.

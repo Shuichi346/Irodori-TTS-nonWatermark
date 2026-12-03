@@ -1,4 +1,13 @@
-# Irodori-TTS
+<table>
+  <thead>
+    <tr>
+      <th style="text-align:center"><a href="README_ja.md">日本語</a></th>
+      <th style="text-align:center"><a href="README.md">English</a></th>
+    </tr>
+  </thead>
+</table>
+
+# Irodori-TTS-nonWatermark
 
 [![Model](https://img.shields.io/badge/Model-HuggingFace-yellow)](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small)
 [![Demo](https://img.shields.io/badge/Demo-HuggingFace%20Space-blue)](https://huggingface.co/spaces/Aratako/Irodori-TTS-v4.1-Small-Demo)
@@ -6,16 +15,16 @@
 
 Training and inference code for **Irodori-TTS**, a Flow Matching-based Text-to-Speech model. The architecture and training design largely follow [Echo-TTS](https://jordandarefsky.com/blog/2025/echo/), using [DACVAE](https://github.com/facebookresearch/dacvae) continuous latents as the generation target.
 
-This fork generates audio without SilentCipher watermarking in the CLI and both Gradio apps. See [installation](#installation) to get started.
+This fork provides Japanese speech synthesis and training with Python 3.13 and uv. The CLI and both Gradio apps generate audio without SilentCipher watermarking. Audio is returned after codec decoding and optional tail trimming; no extra flag is needed. This project does not remove watermarks from existing audio files.
 
-For an OpenAI-compatible inference API server, see [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark). 
+For an OpenAI-compatible inference API server, see [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark).
 
-~~For an OpenAI-compatible inference API server, see [Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server).~~
+Upstream project: [Aratako/Irodori-TTS](https://github.com/Aratako/Irodori-TTS).
 
 > [!IMPORTANT]
-> `main` tracks the **v4/v4.1** codebase, including MeanFlow and the forthcoming v4-Large model.
+> `main` supports the **v4/v4.1** codebase, including MeanFlow.
 > The current code remains backward-compatible with the released v2/v3 base and VoiceDesign checkpoints.
-> Previous codebase states are available through the `v3`, `v2`, and `v1` tags.
+> Use the corresponding `v3`, `v2`, or `v1` tag for version-specific training and preprocessing.
 > v1 checkpoints / preprocessing are not compatible with v2/v3/v4.
 
 For model weights and audio samples, please refer to the [Irodori-TTS-v4.1-Small model card](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small).
@@ -28,7 +37,7 @@ For model weights and audio samples, please refer to the [Irodori-TTS-v4.1-Small
 - **Long Reference Audio**: One or more reference clips can be concatenated up to the checkpoint's 120-second limit
 - **Emoji-based Style Control**: Emoji annotations in input text can influence delivery and non-verbal vocal expressions in supported checkpoints
 - **Automatic Duration Prediction**: v4-Small estimates output length without manual `--seconds`
-- ~~**Automatic Watermarking**: Generated audio is watermarked with [SilentCipher](https://github.com/sony/silentcipher) when available~~
+- **Watermark-Free Generation**: No SilentCipher model loading or watermark post-processing
 - **Multi-GPU Training**: Distributed training via `uv run --no-sync torchrun` with gradient accumulation, mixed precision (bf16), and W&B logging
 - **PEFT LoRA Fine-Tuning**: Parameter-efficient adaptation with PEFT/LoRA for released checkpoints
 - **Speaker Inversion**: Learn reusable speaker embedding tokens for a target voice while freezing the base model
@@ -52,7 +61,11 @@ Audio is represented as continuous latent sequences via the codec configured by 
 
 ## Installation
 
-The nonWatermark fork requires Python 3.13 or later. To install this fork for macOS CPU/MPS:
+The nonWatermark fork requires Python 3.13 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+TorchCodec audio I/O requires FFmpeg shared libraries (versions 4–9), available on
+macOS with `brew install ffmpeg`.
+
+To install this fork for macOS CPU/MPS:
 
 ```bash
 git clone https://github.com/Shuichi346/Irodori-TTS-nonWatermark.git
@@ -62,35 +75,36 @@ uv sync --locked --python 3.13 --extra cpu
 
 For an existing fork checkout, run the same sync command from the repository root after updating.
 
-The locked macOS stack uses PyTorch 2.15.0, TorchAudio 2.11.1, TorchCodec 1.0.0,
-and TorchAO 0.18.0. TorchAudio 2.11 uses a stable ABI and supports PyTorch 2.11
-and later; the two packages no longer need matching minor versions. TorchCodec
-audio I/O requires FFmpeg shared libraries (versions 4–9), available on macOS
-with `brew install ffmpeg`.
+The dependency manifests allow the following versions. `uv.lock` fixes the exact
+versions installed by `uv sync --locked`.
 
-The upstream installation instructions follow.
+| Package | Allowed range | Locked version on macOS |
+| --- | --- | --- |
+| PyTorch | `>=2.11.0,<2.16.0` | 2.15.0 |
+| TorchAudio | `>=2.11.0,<2.12.0` | 2.11.1 |
+| TorchCodec | `>=1.0.0,<1.1.0` | 1.0.0 |
+| TorchAO (backend extras) | `>=0.18.0,<0.19.0` | 0.18.0 |
 
-```bash
-git clone https://github.com/Aratako/Irodori-TTS.git
-cd Irodori-TTS
-uv sync --extra cu128  # NVIDIA CUDA 12.8 (Linux/Windows)
-```
+[TorchAudio 2.11](https://docs.pytorch.org/audio/stable/installation.html) uses a
+stable ABI and supports PyTorch 2.11 and later. [TorchCodec 1.0](https://github.com/meta-pytorch/torchcodec/releases/tag/v1.0.0)
+and [TorchAO 0.18](https://github.com/pytorch/ao/releases/tag/v0.18.0) also support
+PyTorch 2.11 and later.
 
 If you want to explicitly select a PyTorch backend, use one of the backend
 extras below:
 
 ```bash
 # NVIDIA CUDA 12.8 on Linux/Windows
-uv sync --extra cu128
+uv sync --locked --python 3.13 --extra cu128
 
 # AMD ROCm on Linux/WSL
-uv sync --extra rocm
+uv sync --locked --python 3.13 --extra rocm
 
 # Intel XPU on Linux/Windows
-uv sync --extra xpu
+uv sync --locked --python 3.13 --extra xpu
 
 # CPU-only, or macOS CPU/MPS via PyPI
-uv sync --extra cpu
+uv sync --locked --python 3.13 --extra cpu
 ```
 
 The PyTorch backend extras are mutually exclusive. The `cu128` extra uses the
@@ -103,17 +117,9 @@ After syncing with a backend extra, use `uv run --no-sync ...` for the commands
 below to avoid re-syncing the environment without the selected PyTorch backend
 extra.
 
-This fork's lockfile selects the newest compatible releases available from the
-existing backend indexes: PyTorch 2.15.0 for CPU/macOS and XPU, 2.11.0 for
-`cu128`, and 2.13.0 for ROCm 7.1. Audio I/O uses CPU TorchCodec wheels on
-Linux/Windows. ROCm now uses the `triton-rocm` version required by PyTorch;
-the legacy `pytorch-triton-rocm` package is no longer installed alongside it.
-
-Upstream note for the previous PyTorch 2.10 setup:
-
-> The `rocm` extra includes `pytorch-triton-rocm` because `triton-rocm` alone does
-> not provide `triton.language` for the `transformers` to `torch._dynamo` import
-> path. This was validated with AMD GPU inference.
+The lockfile selects PyTorch 2.15.0 for CPU/macOS and XPU, 2.11.0 for `cu128`,
+and 2.13.0 for ROCm 7.1. Audio I/O uses CPU TorchCodec wheels on Linux/Windows.
+ROCm and XPU use the Triton versions required by their PyTorch packages.
 
 ## Quick Start
 
@@ -296,12 +302,18 @@ uv run --no-sync python infer.py \
   --output-wav outputs/sample_sway.wav
 ```
 
+### Batch Inference and Progress Callbacks
+
+The Python API exposes `InferenceRuntime.synthesize_batch` for compatible requests.
+Both `synthesize` and `synthesize_batch` accept an optional
+`step_callback(completed_steps, num_steps)` for progress reporting and cancellation.
+The callback runs before each sampling step and once after the final step; raising
+an exception stops sampling. For a batch, progress describes the shared sampling loop.
+
 ### Additional Inference Notes
 
 For tuning guidance and detailed explanations of inference options, see the
 [Parameter Guide](docs/parameters.md).
-
-~~Generated audio is passed through [SilentCipher](https://github.com/sony/silentcipher) watermarking automatically when the dependency and model files are available.~~
 
 ## Training
 
@@ -353,6 +365,8 @@ uv run --no-sync python train.py \
 
 The v4-Small config updates the RF body, duration predictor, and shared text/caption backbone
 jointly. `--init-checkpoint` loads the model weights and starts a new optimizer and schedule.
+Keep the checkpoint and its bundled `tokenizer/` directory together: training uses
+the bundled tokenizer and embedded text encoder configuration when available.
 See the [Parameter Guide](docs/parameters.md#duration-predictor) for duration predictor details.
 
 Multi-GPU DDP training:
@@ -506,7 +520,9 @@ Select a variant by appending its subdirectory name to the Hugging Face reposito
 ```bash
 uv run --no-sync python infer.py \
   --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small-Quantized/int8-weight-only \
-  --model-precision bf16 \
+  --model-device cpu \
+  --codec-device cpu \
+  --model-precision fp32 \
   --text "こんにちは、私はAIです。" \
   --no-ref \
   --output-wav outputs/sample_int8.wav
@@ -518,8 +534,9 @@ and BF16 activations), and `float8-dynamic` (FP8 weights and activations).
 INT4 weight-only uses the CUDA tinygemm kernel and requires compute capability 8.0 or newer.
 Only the selected model variant and its tokenizer assets are downloaded.
 
-`--model-precision bf16` controls the unquantized layers and floating-point activations;
-quantized weights retain their stored quantization format.
+`--model-precision` controls the unquantized layers and floating-point activations;
+quantized weights retain their stored quantization format. Use `fp32` on CPU/MPS.
+INT4 and FP8 execution requires compatible hardware; the example above uses INT8 on CPU.
 
 To quantize another compatible inference checkpoint locally, use
 `quantize_checkpoint.py`. INT8 weight-only is the default:
@@ -541,7 +558,7 @@ Train the adapter against the matching full-precision base model.
 ## Project Structure
 
 ```text
-Irodori-TTS/
+Irodori-TTS-nonWatermark/
 ├── train.py                    # Training entry point (DDP support)
 ├── infer.py                    # CLI inference
 ├── gradio_app.py               # Gradio web UI
@@ -606,7 +623,6 @@ This project builds upon the following works:
 - [Echo-TTS](https://jordandarefsky.com/blog/2025/echo/) — Architecture and training design reference
 - [dots.tts](https://github.com/studio-dots-ai/dots.tts) — MeanFlow implementation reference
 - [DACVAE](https://github.com/facebookresearch/dacvae) — Audio VAE
-- ~~[SilentCipher](https://github.com/sony/silentcipher) — Audio watermarking~~
 
 ## Citation
 
@@ -627,9 +643,3 @@ Thank you to our sponsors for supporting the development of Irodori-TTS!
 
 - [オナカユル](https://github.com/onaka-yurusugi)
 - [黒神](https://github.com/kokushin)
-
-## nonWatermark Fork
-
-This fork removes SilentCipher model loading and watermark post-processing from the CLI and both Gradio apps. Generated audio is returned after codec decoding and optional tail trimming; no extra flag is needed. SilentCipher is no longer a dependency. The automatic watermarking descriptions above are retained from upstream and do not apply to this fork.
-
-This change prevents adding a SilentCipher watermark during generation; it does not remove watermarks from existing audio files. See [CHANGELOG.md](CHANGELOG.md) and [NOTES.md](NOTES.md) for the fork's changes and implementation notes.
