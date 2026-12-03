@@ -1,5 +1,13 @@
 # Notes
 
+## 2026-12-03 — Latest compatible PyTorch audio stack
+
+The macOS lock now selects PyTorch 2.15.0, TorchAudio 2.11.1, TorchCodec 1.0.0, and TorchAO 0.18.0. Dependency ranges are `torch>=2.11.0,<2.16.0`, `torchaudio>=2.11.0,<2.12.0`, `torchcodec>=1.0.0,<1.1.0`, and optional `torchao>=0.18.0,<0.19.0`. [TorchAudio 2.11 uses PyTorch's stable ABI](https://docs.pytorch.org/audio/stable/installation.html), so matching torch/torchaudio minor versions is no longer required. [TorchCodec 1.0](https://github.com/meta-pytorch/torchcodec/releases/tag/v1.0.0) and [TorchAO 0.18](https://github.com/pytorch/ao/releases/tag/v0.18.0) also require PyTorch 2.11 or later. Bounds retain the currently evaluated release lines; uv.lock provides exact versions.
+
+The existing backend indexes select PyTorch 2.15.0 for CPU/XPU, 2.11.0 for cu128, and 2.13.0 for ROCm 7.1. The XPU Triton range permits PyTorch to select its matching 3.9 release. ROCm PyTorch 2.13 requires `triton-rocm==3.7.1`; the old `pytorch-triton-rocm` package is removed to avoid competing providers of the `triton` namespace. TorchCodec is sourced from the CPU index on Linux/Windows because the project's audio I/O runs on CPU. GPU runtime packages in the universal lock are not installed on macOS. Unrelated package pins were retained; additional lock changes follow the updated backend dependency graphs.
+
+The previous TorchCodec 0.10 could not load against this machine's FFmpeg 9.1; TorchCodec 1.0 supports FFmpeg 4–9. On macOS with Python 3.13.15, locked CPU-extra sync changed only the four packages above. Direct TorchAudio/TorchCodec and project WAV round trips and resampling passed with FFmpeg 9.1. Small randomly initialized project models passed RF/MeanFlow sampling, callbacks, and forward/backward computations on CPU and MPS. All five quantization configuration APIs constructed successfully; CPU INT8 inference and a safetensors serialization/reload round trip passed. Training and both Gradio modules imported, the uv CLI help command passed, and Ruff and `uv lock --check --offline` passed. TorchAO emitted upstream deprecation warnings under PyTorch 2.15 without failing these checks. Pretrained speech quality, full training, other quantization execution modes, and non-Mac GPU execution were not evaluated.
+
 ## 2026-12-03 — Upstream callbacks and training tokenizer
 
 Integrated upstream `f01c08c` (PRs #56 and #57). `train.py`, `irodori_tts/rf.py`, and `irodori_tts/meanflow.py` match that revision. The inference runtime retains only the fork's SilentCipher removals relative to upstream. The DACVAE mono decoder passthrough and all dependency manifests, the lockfile, and Python 3.13 requirements remain unchanged.

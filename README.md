@@ -62,6 +62,12 @@ uv sync --locked --python 3.13 --extra cpu
 
 For an existing fork checkout, run the same sync command from the repository root after updating.
 
+The locked macOS stack uses PyTorch 2.15.0, TorchAudio 2.11.1, TorchCodec 1.0.0,
+and TorchAO 0.18.0. TorchAudio 2.11 uses a stable ABI and supports PyTorch 2.11
+and later; the two packages no longer need matching minor versions. TorchCodec
+audio I/O requires FFmpeg shared libraries (versions 4–9), available on macOS
+with `brew install ffmpeg`.
+
 The upstream installation instructions follow.
 
 ```bash
@@ -97,9 +103,17 @@ After syncing with a backend extra, use `uv run --no-sync ...` for the commands
 below to avoid re-syncing the environment without the selected PyTorch backend
 extra.
 
-The `rocm` extra includes `pytorch-triton-rocm` because `triton-rocm` alone does
-not provide `triton.language` for the `transformers` to `torch._dynamo` import
-path. This was validated with AMD GPU inference.
+This fork's lockfile selects the newest compatible releases available from the
+existing backend indexes: PyTorch 2.15.0 for CPU/macOS and XPU, 2.11.0 for
+`cu128`, and 2.13.0 for ROCm 7.1. Audio I/O uses CPU TorchCodec wheels on
+Linux/Windows. ROCm now uses the `triton-rocm` version required by PyTorch;
+the legacy `pytorch-triton-rocm` package is no longer installed alongside it.
+
+Upstream note for the previous PyTorch 2.10 setup:
+
+> The `rocm` extra includes `pytorch-triton-rocm` because `triton-rocm` alone does
+> not provide `triton.language` for the `transformers` to `torch._dynamo` import
+> path. This was validated with AMD GPU inference.
 
 ## Quick Start
 

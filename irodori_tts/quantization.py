@@ -47,7 +47,7 @@ def _require_torchao_safetensors() -> tuple[Any, Any]:
     except ImportError as exc:
         raise RuntimeError(
             "This checkpoint uses torchao quantization. Install the project with a "
-            "supported backend extra or run `pip install torchao>=0.16,<0.17`."
+            "supported backend extra or run `uv pip install 'torchao>=0.18,<0.19'`."
         ) from exc
     return flatten_tensor_state_dict, unflatten_tensor_state_dict
 
@@ -82,7 +82,7 @@ def _build_torchao_config(
     except ImportError as exc:
         raise RuntimeError(
             "Quantization requires torchao. Install the project with a supported backend extra "
-            "or run `pip install torchao>=0.16,<0.17`."
+            "or run `uv pip install 'torchao>=0.18,<0.19'`."
         ) from exc
 
     normalized = normalize_quantization_type(quantization_type)
