@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-03
+
+### Added
+
+- Integrated upstream through `f01c08c`, adding optional sampling progress and cancellation callbacks to RF, MeanFlow, and single-request and batch inference.
+
+### Fixed
+
+- Used exported checkpoints' bundled tokenizer and embedded text encoder configuration when starting or resuming training, including the base checkpoint for LoRA resumes.
+
 ## 2026-11-11
 
 ### Changed

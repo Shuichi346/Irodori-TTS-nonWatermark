@@ -1,5 +1,13 @@
 # Notes
 
+## 2026-12-03 — Upstream callbacks and training tokenizer
+
+Integrated upstream `f01c08c` (PRs #56 and #57). `train.py`, `irodori_tts/rf.py`, and `irodori_tts/meanflow.py` match that revision. The inference runtime retains only the fork's SilentCipher removals relative to upstream. The DACVAE mono decoder passthrough and all dependency manifests, the lockfile, and Python 3.13 requirements remain unchanged.
+
+The optional `step_callback(completed_steps, num_steps)` runs before each sampling step and once after the final step. Raising an exception aborts sampling and propagates through the runtime; callbacks describe the shared sampling loop for a batch. Training selects exported condition assets from the initial checkpoint, a non-LoRA resume checkpoint, or the LoRA base checkpoint, in that order. Legacy checkpoints without bundled assets retain the existing configuration path.
+
+Validation used a freshly synchronized locked CPU environment with Python 3.13.15 and PyTorch 2.10.0. A temporary offline harness exercised both samplers with small randomly initialized project models, callback ordering, unchanged outputs, and cancellation. Runtime checks covered single and two-request batches, two candidates, both decode modes, and tail trimming on/off, with condition preparation and codec boundaries substituted; cancellation skipped decoding and released the inference lock. Training checks used temporary PT and safetensors exports to cover tokenizer selection, LoRA resumes, MeanFlow teachers, and legacy fallback. The CLI help, training and both Gradio imports, Ruff on all four changed Python files, and `uv lock --check --offline` passed. No pretrained speech generation, full training run, or MPS execution was performed for this update.
+
 ## 2026-11-11 — Upstream inference and Python 3.13
 
 The upstream runtime routes single requests through `synthesize_batch`. `_finish_request` returns the decoded, optionally trimmed audio directly for each request. Keep this path free of SilentCipher and preserve the DACVAE mono passthrough described below.
