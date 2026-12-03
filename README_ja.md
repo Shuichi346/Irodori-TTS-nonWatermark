@@ -71,16 +71,14 @@ uv sync --locked --python 3.13 --extra cpu
 
 既にこのフォークを取得している場合は、更新後にリポジトリのルートで同じ同期コマンドを実行してください。
 
-依存関係の許容範囲は次のとおりです。`uv sync --locked` では、`uv.lock` に固定されたバージョンをインストールします。
+対応する依存バージョンの範囲と、標準セットアップでの採用版は次のとおりです。
 
-| パッケージ | 許容範囲 | macOSでの固定バージョン |
+| パッケージ | 許容範囲 | 標準セットアップの採用版（macOS） |
 | --- | --- | --- |
 | PyTorch | `>=2.11.0,<2.16.0` | 2.15.0 |
 | TorchAudio | `>=2.11.0,<2.12.0` | 2.11.1 |
 | TorchCodec | `>=1.0.0,<1.1.0` | 1.0.0 |
 | TorchAO（バックエンド用extra） | `>=0.18.0,<0.19.0` | 0.18.0 |
-
-[TorchAudio 2.11](https://docs.pytorch.org/audio/stable/installation.html) は安定したABIを使用し、PyTorch 2.11以降に対応しています。[TorchCodec 1.0](https://github.com/meta-pytorch/torchcodec/releases/tag/v1.0.0) と [TorchAO 0.18](https://github.com/pytorch/ao/releases/tag/v0.18.0) もPyTorch 2.11以降に対応しています。
 
 PyTorchのバックエンドを明示的に選ぶ場合は、次のいずれかのextraを指定します。
 

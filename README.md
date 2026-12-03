@@ -75,20 +75,14 @@ uv sync --locked --python 3.13 --extra cpu
 
 For an existing fork checkout, run the same sync command from the repository root after updating.
 
-The dependency manifests allow the following versions. `uv.lock` fixes the exact
-versions installed by `uv sync --locked`.
+Supported dependency ranges and standard setup versions:
 
-| Package | Allowed range | Locked version on macOS |
+| Package | Allowed range | Standard setup version (macOS) |
 | --- | --- | --- |
 | PyTorch | `>=2.11.0,<2.16.0` | 2.15.0 |
 | TorchAudio | `>=2.11.0,<2.12.0` | 2.11.1 |
 | TorchCodec | `>=1.0.0,<1.1.0` | 1.0.0 |
 | TorchAO (backend extras) | `>=0.18.0,<0.19.0` | 0.18.0 |
-
-[TorchAudio 2.11](https://docs.pytorch.org/audio/stable/installation.html) uses a
-stable ABI and supports PyTorch 2.11 and later. [TorchCodec 1.0](https://github.com/meta-pytorch/torchcodec/releases/tag/v1.0.0)
-and [TorchAO 0.18](https://github.com/pytorch/ao/releases/tag/v0.18.0) also support
-PyTorch 2.11 and later.
 
 If you want to explicitly select a PyTorch backend, use one of the backend
 extras below:
