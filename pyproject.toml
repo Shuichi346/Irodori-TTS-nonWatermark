@@ -8,7 +8,7 @@ requires-python = ">=3.13"
 dependencies = [
     "dacvae",
     "datasets>=3.0.0",
-    "gradio>=5.0.0",
+    "gradio>=6.0.0",
     "huggingface-hub>=0.34.0",
     "llvmlite>=0.40.0",
     "numba>=0.57.0",
@@ -144,5 +144,5 @@ indent-style = "space"
 skip-magic-trailing-comma = false
 line-ending = "auto"
 
-[tool.setuptools]
-packages = ["irodori_tts"]
+[tool.setuptools.packages.find]
+include = ["irodori_tts*"]

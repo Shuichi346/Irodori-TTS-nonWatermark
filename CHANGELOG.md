@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-11
+
+### Changed
+
+- Integrated upstream v5 through `671c62b`: separate Voice/Style captions, inline and scoped tags, continuation, tag-aware duration prediction, and the `predict_seconds` API / `--predict-seconds` CLI.
+- Updated RF/MeanFlow sampling, checkpoint loading/export, quantization, dataset preparation, and modular training with v5 recipes and upstream tests.
+- Replaced the separate Gradio apps with the unified v5 interface; removed obsolete v2-v4 recipes, emoji palette and two-pass length-check code. Inference now accepts v5 checkpoints only; published v4.1 weights can initialize RF training.
+- Required Gradio 6 and included training subpackages in distributions. Preserved Python 3.13, PyTorch/audio dependency ranges and backend sources, the DACVAE mono passthrough, and inference without SilentCipher.
+- Updated English/Japanese usage documentation and the bundled input-writing skill for this fork; documented the current LoRA dependency limit and the server's required local v5 setup.
+
+### Fixed
+
+- Made the persistent-worker dataset test tokenizer picklable with macOS multiprocessing and used explicit local IPv4 rendezvous for the CPU distributed test.
+
 ## 2026-12-03
 
 ### Added

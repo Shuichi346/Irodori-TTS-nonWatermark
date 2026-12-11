@@ -2,7 +2,7 @@
 
 Repository-specific instructions for this fork.
 
-- Keep inference free of SilentCipher initialization and post-processing. The shared implementation is `irodori_tts/inference_runtime.py`; `infer.py` and both Gradio apps use it.
+- Keep inference free of SilentCipher initialization and post-processing. The shared implementation is `irodori_tts/inference_runtime.py`; `infer.py` and the unified v5 Gradio app use it.
 - Keep SilentCipher out of `pyproject.toml`, `requirements.txt`, and `uv.lock`; do not restore its wrapper or watermark stage when incorporating upstream changes.
 - Preserve the DACVAE mono decoder passthrough in `irodori_tts/codec.py`. See `NOTES.md` for its role and the distinction from the removed SilentCipher stage.
 - Keep `pyproject.toml`, `requirements.txt`, and `uv.lock` consistent when changing dependencies. Preserve unrelated pinned versions and minimize lockfile churn.
@@ -12,3 +12,6 @@ Repository-specific instructions for this fork.
 - Preserve CPU TorchCodec sources for Linux/Windows audio I/O and let the existing backend indexes resolve compatible PyTorch/Triton versions. Do not reintroduce the legacy `pytorch-triton-rocm` package or the obsolete XPU Triton 3.6 pin.
 - Keep `README.md` and `README_ja.md` aligned with the current fork's setup, version ranges, usage, and language navigation. Preserve useful upstream feature documentation, but omit obsolete instructions, strikethrough feature claims, and implementation history from the READMEs. Record behavior changes in `CHANGELOG.md` and implementation rationale or verification limits in `NOTES.md`.
 - For inference-runtime changes, run `ruff check irodori_tts/inference_runtime.py`. For dependency changes, also run `uv lock --check` with a supported, available Python interpreter.
+- Support v5 checkpoints for inference; keep the public runtime API exports and `InferenceRuntime.predict_seconds` used by the server. Legacy v4.1 weights are accepted only as RF training initialization.
+- Package all `irodori_tts` subpackages, including `irodori_tts.training`. Verify v5 updates with `uv run --no-sync python -m unittest discover -s tests` and `ruff check .`.
+- Verify LoRA compatibility with the selected PEFT and TorchAO versions using `tests/test_lora.py` and the end-to-end test; successful imports or mocked server synthesis do not establish adapter compatibility. See the 2026-12-11 entry in `NOTES.md`.

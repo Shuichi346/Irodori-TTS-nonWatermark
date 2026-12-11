@@ -9,63 +9,43 @@
 
 # Irodori-TTS-nonWatermark
 
-[![Model](https://img.shields.io/badge/Model-HuggingFace-yellow)](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small)
-[![Demo](https://img.shields.io/badge/Demo-HuggingFace%20Space-blue)](https://huggingface.co/spaces/Aratako/Irodori-TTS-v4.1-Small-Demo)
+[![Model](https://img.shields.io/badge/Model-HuggingFace-yellow)](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)
 [![License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
 
-Training and inference code for **Irodori-TTS**, a Flow Matching-based Text-to-Speech model. The architecture and training design largely follow [Echo-TTS](https://jordandarefsky.com/blog/2025/echo/), using [DACVAE](https://github.com/facebookresearch/dacvae) continuous latents as the generation target.
+Training and inference code for **Irodori-TTS v5**, a Flow Matching-based text-to-speech model. Its architecture and training design largely follow [Echo-TTS](https://jordandarefsky.com/blog/2025/echo/): a Rectified Flow Diffusion Transformer (RF-DiT) generates continuous [DACVAE](https://github.com/facebookresearch/dacvae) latents, which a codec decodes into audio.
 
-This fork provides Japanese speech synthesis and training with Python 3.13 and uv. The CLI and both Gradio apps generate audio without SilentCipher watermarking. Audio is returned after codec decoding and optional tail trimming; no extra flag is needed. This project does not remove watermarks from existing audio files.
+This fork runs with Python 3.13 and uv. The CLI, unified Gradio UI and Python API generate audio **without SilentCipher model loading or watermark post-processing**. They return the codec output after optional tail trimming; no additional flag is needed. This project does not remove watermarks from existing audio.
 
-For an OpenAI-compatible inference API server, see [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark).
+This code supports **v5 checkpoints only**. Earlier checkpoints cannot be used for inference. Published v4.1 weights can be used as the starting weights of v5 RF training.
 
-Upstream project: [Aratako/Irodori-TTS](https://github.com/Aratako/Irodori-TTS).
+Model weights and samples: [Aratako/Irodori-TTS-v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small). Upstream: [Aratako/Irodori-TTS](https://github.com/Aratako/Irodori-TTS).
 
-> [!IMPORTANT]
-> `main` supports the **v4/v4.1** codebase, including MeanFlow.
-> The current code remains backward-compatible with the released v2/v3 base and VoiceDesign checkpoints.
-> Use the corresponding `v3`, `v2`, or `v1` tag for version-specific training and preprocessing.
-> v1 checkpoints / preprocessing are not compatible with v2/v3/v4.
-
-For model weights and audio samples, please refer to the [Irodori-TTS-v4.1-Small model card](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small).
+For an OpenAI-compatible API, see [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark). Its current v5 setup uses this updated checkout locally; follow the server README before starting it.
 
 ## Features
 
-- **Flow Matching TTS**: Rectified Flow Diffusion Transformer (RF-DiT) over continuous DACVAE latents
-- **Voice Cloning**: Zero-shot voice cloning from reference audio
-- **Multi-modal Voice Design**: v4-Small combines text, reference speech, and caption text for voice identity plus style/emotion control
-- **Long Reference Audio**: One or more reference clips can be concatenated up to the checkpoint's 120-second limit
-- **Emoji-based Style Control**: Emoji annotations in input text can influence delivery and non-verbal vocal expressions in supported checkpoints
-- **Automatic Duration Prediction**: v4-Small estimates output length without manual `--seconds`
-- **Watermark-Free Generation**: No SilentCipher model loading or watermark post-processing
-- **Multi-GPU Training**: Distributed training via `uv run --no-sync torchrun` with gradient accumulation, mixed precision (bf16), and W&B logging
-- **PEFT LoRA Fine-Tuning**: Parameter-efficient adaptation with PEFT/LoRA for released checkpoints
-- **Speaker Inversion**: Learn reusable speaker embedding tokens for a target voice while freezing the base model
-- **Flexible Inference**: CLI, Gradio Web UI, and HuggingFace Hub checkpoint support
+- **Voice design** from a Voice caption describing the speaker, or **voice cloning** from one or more reference clips.
+- A separate **Style caption** for emotion, pace and delivery, usable with either voice source.
+- **Inline tags**: free-form English descriptions in `[...]`, and the seven scoped tags `<whisper>`, `<emphasis>`, `<soft>`, `<fast>`, `<slow>`, `<stress>` and `<forceful>`, each with a closing tag.
+- **Continuation** from existing audio and its transcript, returning only the new audio.
+- **Automatic duration prediction**, adjustable by scale or an explicit duration, with up to **60 seconds** in one pass.
+- **MeanFlow** checkpoints for generation in a few sampling steps.
+- Full fine-tuning, **PEFT LoRA**, **Speaker Inversion**, and distributed training.
+- **INT8, INT4 and FP8 quantization** through torchao.
+- CLI, unified Gradio UI, Python single-request and batch APIs, and Hugging Face Hub loading.
+- Watermark-free generation without an extra option.
 
-## Architecture
+## Model
 
-**Irodori-TTS-v4.1-Small** unifies the previous base and
-VoiceDesign families in one checkpoint. It supports 3-branch conditioning from text,
-reference speech, and caption text. Released v2/v3 checkpoints remain supported for inference.
+The model conditions on text, a speaker reference, a Voice caption, a Style caption and preceding audio. Separate ModernBERT backbones encode reading text and captions; Voice and Style captions have separate projectors. Transformers encode the reference and preceding audio. A joint-attention Diffusion Transformer generates latents, and a tag-aware Duration Predictor estimates their length.
 
-The v4-Small architecture consists of:
-
-1. **Shared Text/Caption Encoder**: A fine-tuned ModernBERT backbone processes both reading text and caption text
-2. **Reference Latent Encoder**: Encodes patched reference audio latents for speaker identity conditioning, with up to 120 seconds of combined reference audio in v4-Small
-3. **Condition Projectors**: Separate text and caption projectors map the shared encoder states into their conditioning spaces
-4. **Diffusion Transformer**: Joint-attention DiT blocks with Low-Rank AdaLN (timestep-conditioned adaptive layer normalization), half-RoPE, and SwiGLU MLPs
-5. **Duration Predictor**: Integrated predictor for automatic output length estimation
-
-Audio is represented as continuous latent sequences via the codec configured by the checkpoint. The released v2/v3/v4 checkpoints use the 32-dim [Semantic-DACVAE-Japanese-32dim](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim) codec for 48kHz waveform reconstruction.
+The released codec, [Semantic-DACVAE-Japanese-32dim](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim), represents audio with 32-dimensional latents at 25 frames per second and decodes to mono 48 kHz audio. See [docs/architecture.md](docs/architecture.md).
 
 ## Installation
 
-The nonWatermark fork requires Python 3.13 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-TorchCodec audio I/O requires FFmpeg shared libraries (versions 4–9), available on
-macOS with `brew install ffmpeg`.
+Requires Python **3.13 or later** and [uv](https://docs.astral.sh/uv/getting-started/installation/). The repository selects Python 3.13. TorchCodec audio I/O requires FFmpeg shared libraries, versions 4–9; on macOS install them with `brew install ffmpeg`.
 
-To install this fork for macOS CPU/MPS:
+For macOS CPU/MPS:
 
 ```bash
 git clone https://github.com/Shuichi346/Irodori-TTS-nonWatermark.git
@@ -73,19 +53,18 @@ cd Irodori-TTS-nonWatermark
 uv sync --locked --python 3.13 --extra cpu
 ```
 
-For an existing fork checkout, run the same sync command from the repository root after updating.
+For an existing checkout, run the same sync command after updating.
 
-Supported dependency ranges and standard setup versions:
+**LoRA limitation:** the current lock selects PEFT 0.18.1 with TorchAO 0.18.0, a combination that fails LoRA operations. LoRA training and runtime adapters remain unavailable with this lock; see [verification and remaining limits](NOTES.md#2026-12-11--v5-integration).
 
-| Package | Allowed range | Standard setup version (macOS) |
+| Package | Allowed range | Locked macOS version |
 | --- | --- | --- |
 | PyTorch | `>=2.11.0,<2.16.0` | 2.15.0 |
 | TorchAudio | `>=2.11.0,<2.12.0` | 2.11.1 |
 | TorchCodec | `>=1.0.0,<1.1.0` | 1.0.0 |
 | TorchAO (backend extras) | `>=0.18.0,<0.19.0` | 0.18.0 |
 
-If you want to explicitly select a PyTorch backend, use one of the backend
-extras below:
+Select exactly one backend extra:
 
 ```bash
 # NVIDIA CUDA 12.8 on Linux/Windows
@@ -101,539 +80,168 @@ uv sync --locked --python 3.13 --extra xpu
 uv sync --locked --python 3.13 --extra cpu
 ```
 
-The PyTorch backend extras are mutually exclusive. The `cu128` extra uses the
-PyTorch CUDA 12.8 index, the `rocm` extra uses the PyTorch ROCm index on
-Linux, and the `xpu` extra uses the PyTorch XPU index on Linux/Windows.
-The `cpu` extra uses the CPU PyTorch index on Linux/Windows and falls
-back to the standard PyPI PyTorch wheels on macOS.
+The extras are mutually exclusive. `cu128`, `rocm` and `xpu` use their respective PyTorch indexes; `cpu` uses the CPU index on Linux/Windows and PyPI on macOS. Audio I/O uses CPU TorchCodec wheels on Linux/Windows. ROCm and XPU resolve the Triton versions required by their PyTorch packages. The lock selects PyTorch 2.15.0 for CPU/macOS and XPU, 2.11.0 for `cu128`, and 2.13.0 for ROCm 7.1.
 
-After syncing with a backend extra, use `uv run --no-sync ...` for the commands
-below to avoid re-syncing the environment without the selected PyTorch backend
-extra.
+Add `--extra dev` when syncing to install Ruff. After selecting a backend, use **`uv run --no-sync`** so execution keeps that environment.
 
-The lockfile selects PyTorch 2.15.0 for CPU/macOS and XPU, 2.11.0 for `cu128`,
-and 2.13.0 for ROCm 7.1. Audio I/O uses CPU TorchCodec wheels on Linux/Windows.
-ROCm and XPU use the Triton versions required by their PyTorch packages.
-
-## Quick Start
+## Quick start
 
 ### First WAV on macOS
 
-Generate a short WAV with the MeanFlow checkpoint using text alone.
+Generate a voice from a caption:
 
 ```bash
 uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small-MF \
+  --hf-checkpoint Aratako/Irodori-TTS-v5-Small \
   --model-device cpu \
   --codec-device cpu \
-  --text "こんにちは。これは音声合成のテストです。" \
-  --no-ref \
-  --seconds 2 \
-  --output-wav outputs/sample.wav
-```
-
-On Apple Silicon with MPS available, set `--model-device` to `mps` and keep `--codec-device` set to `cpu`.
-
-### Simple Inference
-
-```bash
-uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small \
   --text "こんにちは、私はAIです。これは音声合成のテストです。" \
-  --ref-wav path/to/reference.wav \
+  --voice-caption "落ち着いた低めの声の男性" \
+  --style-caption "穏やかに、ゆっくりと話す" \
   --output-wav outputs/sample.wav
 ```
 
-### Gradio Web UI
+On Apple Silicon, use `--model-device mps` when MPS is available and keep `--codec-device cpu`.
 
-For reference-audio cloning and Speaker Inversion:
+`--hf-checkpoint` downloads `model.safetensors` and its tokenizer. The first run also downloads the codec (`weights.pth`, by default from `Aratako/Semantic-DACVAE-Japanese-32dim`). These files use the Hugging Face cache. No SilentCipher model is downloaded. Output length is predicted automatically.
 
-```bash
-uv run --no-sync python gradio_app.py --server-name 0.0.0.0 --server-port 7860
-```
-
-Open `http://localhost:7860`.
-
-For VoiceDesign with caption and reference-audio conditioning:
+### Gradio web UI
 
 ```bash
-uv run --no-sync python gradio_app_voicedesign.py --server-name 0.0.0.0 --server-port 7861
+uv run --no-sync python gradio_app.py --server-name 127.0.0.1 --server-port 7860
 ```
 
-Open `http://localhost:7861`. Both UIs default to `Aratako/Irodori-TTS-v4.1-Small`.
-The hosted [v4.1-Small demo](https://huggingface.co/spaces/Aratako/Irodori-TTS-v4.1-Small-Demo)
-also supports caption and reference-audio conditioning.
+Open [localhost:7860](http://localhost:7860). The unified UI provides voice design and cloning, Style captions, tag suggestions, continuation, LoRA and Speaker Inversion. It defaults to `Aratako/Irodori-TTS-v5-Small`; `--checkpoint` selects a Hub repository or local file. Select model `mps` and codec `cpu` for Apple Silicon, or `cpu` for both.
 
 ## Inference
 
-### Local Checkpoints
+See [docs/inference.md](docs/inference.md) for control guidance and [docs/parameters.md](docs/parameters.md) for every option.
 
-Local checkpoints (`.pt` or `.safetensors`) are also supported:
+### Voice and style
+
+A request chooses **at most one** voice source:
+
+| Source | CLI option |
+| --- | --- |
+| Description | `--voice-caption "..."` |
+| Reference audio | `--ref-wav file.wav` or `--ref-wavs a.wav b.wav` |
+| Stored reference latents | `--ref-latent file.pt` or `--ref-latents a.pt b.pt` |
+| Speaker Inversion embedding | `--ref-embed file.speaker.safetensors` |
+| Unconstrained voice | Omit all voice-source options |
+
+Add `--style-caption` to any source. Voice captions describe stable voice properties; Style captions describe the performance. Both can be written in Japanese or English.
+
+For voice cloning:
 
 ```bash
 uv run --no-sync python infer.py \
-  --checkpoint outputs/checkpoint_final.safetensors \
-  --text "こんにちは、私はAIです。これは音声合成のテストです。" \
+  --hf-checkpoint Aratako/Irodori-TTS-v5-Small \
+  --model-device cpu --codec-device cpu \
+  --text "こんにちは。参照音声の声で話します。" \
   --ref-wav path/to/reference.wav \
-  --output-wav outputs/sample.wav
+  --style-caption "穏やかな会話調" \
+  --output-wav outputs/clone.wav
 ```
 
-### Inference without Reference Audio
+Use clean clips from the same speaker. Multiple clips are encoded separately and concatenated in order, up to the checkpoint's reference limit (120 seconds for the released model).
+
+### Tags and guidance
+
+Tags such as `[calm, measured narration]` describe delivery; `[soft breathy giggle]` describes a vocal event. Write tags in English even for Japanese speech. Scoped tags need closing tags, for example `<whisper>ここだけの話です。</whisper>`. Expressive output benefits from a delivery tag at the start and event tags where sounds belong. See [tag examples](docs/tag_examples.md) and [frequent tags](docs/tags.csv).
+
+RF guidance is separate for text (`--cfg-scale-text`, default 3), reference audio (`--cfg-scale-speaker`, 5), Voice (`--cfg-scale-voice`, 3), Style (`--cfg-scale-style`, 5) and tags (`--cfg-scale-tag`, 5). Adjust one scale at a time with a fixed seed. RF defaults to 40 steps.
+
+### Continuation
+
+Provide existing audio and its transcript. `--text` contains only the next words; output contains only the new audio.
 
 ```bash
 uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small \
-  --text "こんにちは、私はAIです。これは音声合成のテストです。" \
-  --no-ref \
-  --output-wav outputs/sample.wav
+  --hf-checkpoint Aratako/Irodori-TTS-v5-Small \
+  --model-device cpu --codec-device cpu \
+  --original-text "元の音声で読み上げている文章です。" \
+  --continuation-wav path/to/original.wav \
+  --text "これはその続きとして生成する文章です。" \
+  --output-wav outputs/continuation.wav
 ```
 
-### VoiceDesign
+The transcripts are joined as supplied. Preceding audio is separate from a speaker reference. Existing and new audio share the 60-second window; older preceding audio is cropped when necessary, while its transcript is kept. A continuation is at most 59 seconds.
 
-v4-Small supports caption conditioning. It can run with
-caption only by passing `--no-ref`, or with both reference speech and caption by passing
-`--ref-wav`, `--ref-wavs`, `--ref-latent`, `--ref-latents`, or `--ref-embed`.
+### Duration and candidates
+
+Without `--seconds`, the Duration Predictor estimates length. `--duration-scale` multiplies its estimate; values above 1 give more time. `--seconds` sets a duration directly, and `--max-seconds` lowers the generation bound. `--predict-seconds` prints the planned duration and exits without sampling or decoding. Tail trimming can make the saved audio shorter.
+
+`--num-candidates 4` generates four candidates in one batch, saved as `sample_001.wav` through `sample_004.wav`. Use `--seed` for reproducibility.
+
+### MeanFlow, local checkpoints and LoRA
+
+[Irodori-TTS-v5-Small-MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF) defaults to 4 sampling steps. It supports reference audio, Style captions, tags, continuation and duration control, but exported MeanFlow checkpoints **do not accept a Voice caption**. Guidance and RF sampler options have no effect because guidance is distilled into the weights. Change steps with `--num-steps`.
+
+Use `--checkpoint path/to/model.safetensors` or a `.pt` file instead of `--hf-checkpoint` for local weights. `--lora-adapter path/to/adapter_dir` applies a LoRA adapter without merging it. Quantized weights load the same way; `--hf-checkpoint owner/repo/subfolder` chooses a variant in a subfolder. Published variants: [Irodori-TTS-v5-Small-Quantized](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-Quantized).
+
+### Python API and batching
+
+```python
+from irodori_tts.inference_runtime import (
+    InferenceRuntime,
+    RuntimeKey,
+    SamplingRequest,
+    default_runtime_device,
+    download_hf_checkpoint,
+    save_wav,
+)
+
+checkpoint = download_hf_checkpoint("Aratako/Irodori-TTS-v5-Small")
+runtime = InferenceRuntime.from_key(
+    RuntimeKey(
+        checkpoint=checkpoint,
+        model_device=default_runtime_device(),
+        codec_device="cpu",
+    )
+)
+request = SamplingRequest(text="こんにちは。", voice_caption="落ち着いた低めの声の男性")
+seconds = runtime.predict_seconds(request)
+result = runtime.synthesize(request)
+save_wav("outputs/api.wav", result.audio, result.sample_rate)
+
+results = runtime.synthesize_batch([
+    SamplingRequest(text="おはようございます。", voice_caption="低めの声の男性", seed=10),
+    SamplingRequest(text="こんばんは。", voice_caption="低めの声の男性", seed=11),
+])
+for index, result in enumerate(results):
+    save_wav(f"outputs/batch_{index}.wav", result.audio, result.sample_rate)
+```
+
+Batch requests must share sampler, guidance, adapter and condition-presence settings; text, caption contents, reference files, duration, seed and candidate count may differ when compatible. `batch_compatibility_key` helps group requests. Results preserve request order, and `result.audios` contains every candidate. Both synthesis methods accept `step_callback(done, total)` for progress; raising an exception cancels generation. `get_cached_runtime` and `clear_cached_runtime` manage a shared runtime.
+
+The public API is imported from `irodori_tts.inference_runtime`. v5 uses `voice_caption` and `style_caption`; external callers must use the current `RuntimeKey` and `SamplingRequest` fields rather than earlier request schemas.
+
+## Training and quantization
+
+See [docs/training.md](docs/training.md) for dataset preparation, recipes and commands, and [docs/parameters.md](docs/parameters.md) for configuration fields. LoRA training and adapter loading are subject to the dependency limitation under [Installation](#installation).
+
+1. `prepare_manifest.py` encodes a dataset into DACVAE latents and a JSONL manifest. Each row needs a transcript; Voice and Style caption lists are optional, and speaker identifiers enable reference conditioning.
+2. `configs/train_v5_small.yaml` trains the RF model, from scratch or initialized from published v4.1 weights.
+3. `configs/train_v5_small_duration.yaml` trains the Duration Predictor with the flow model frozen.
+4. `configs/train_v5_small_meanflow.yaml` optionally distills a few-step model.
+
+| Method | Example config | Output |
+| --- | --- | --- |
+| Full fine-tuning | `configs/train_v5_small.yaml`, then duration training | Checkpoint |
+| LoRA | `configs/train_v5_small_lora.yaml` | Adapter directory |
+| Speaker Inversion | `configs/train_v5_small_speaker_inversion.yaml` | `.speaker.safetensors` embedding |
+
+`train.py` is the training entry point; distributed training uses `uv run --no-sync torchrun`. `convert_checkpoint_to_safetensors.py` exports a training checkpoint or merges an adapter. `quantize_checkpoint.py` creates torchao quantized variants. Each script provides `--help`.
+
+## Documentation and development
+
+Core code lives in `irodori_tts/`, training modules in `irodori_tts/training/`, recipes in `configs/`, and offline tiny-model tests in `tests/`. The [input-writing skill](skills/irodori-tts/SKILL.md) explains tags, captions and reference choices for agents.
 
 ```bash
-uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small \
-  --text "こんにちは、私はAIです。これは音声合成のテストです。" \
-  --caption "落ち着いた、近い距離感の女性話者" \
-  --no-ref \
-  --output-wav outputs/sample_voice_design.wav
+uv run --no-sync python -m unittest discover -s tests
+uv run --no-sync ruff check .
 ```
 
-```bash
-uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small \
-  --text "あははっ🤭、それ本当に言ってるの？…😮‍💨まぁ、君らしいけどね。" \
-  --caption "余裕のある大人の男性。親しい相手に対して、くだけた雰囲気で呆れながらも楽しそうに話している。" \
-  --ref-wav path/to/reference.wav \
-  --output-wav outputs/sample_voice_design_ref_caption.wav
-```
+## License and acknowledgments
 
-The older `Aratako/Irodori-TTS-500M-v2-VoiceDesign` checkpoint is still supported, but it is caption-only and intentionally ignores speaker/reference conditioning.
-
-### Multiple Reference Clips
-
-Long-reference checkpoints can concatenate multiple reference clips in the specified order:
-
-```bash
-uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small \
-  --text "複数の参照音声を使って合成します。" \
-  --caption "落ち着いた自然な声" \
-  --ref-wavs ref_01.wav ref_02.wav ref_03.wav \
-  --output-wav outputs/sample_long_reference.wav
-```
-
-Each waveform is encoded independently before its latent is concatenated. The combined
-reference is trimmed to the checkpoint's maximum reference duration. Use `--ref-latents`
-in the same way for precomputed latent files.
-
-For v4-Small, prefer multiple clean, shorter clips from the same speaker when using a long
-reference. The model was trained with randomly concatenated short utterances, and the measured
-speaker-similarity benefit used the same construction. A combined duration of approximately
-30 seconds already captured most of the measured gain. A single uninterrupted long recording
-is accepted by inference, but that input format has not been evaluated and may behave differently.
-
-In Gradio, upload reference clips in the desired order; they can be reordered before generation.
-
-### LoRA Adapters
-
-LoRA adapter directories can be loaded dynamically at inference time without
-exporting a merged checkpoint:
-
-```bash
-uv run --no-sync python infer.py \
-  --checkpoint path/to/base_model.safetensors \
-  --lora-adapter outputs/irodori_tts_lora/checkpoint_final \
-  --text "こんにちは、私はAIです。これはLoRA推論のテストです。" \
-  --ref-wav path/to/reference.wav \
-  --output-wav outputs/sample_lora.wav
-```
-
-### Speaker Inversion
-
-Speaker Inversion embedding checkpoints can be used with the same base model that
-was used for inversion training. Pass the embedding with `--ref-embed`;
-it is mutually exclusive with `--ref-wav`, `--ref-latent`, and `--no-ref`.
-
-```bash
-uv run --no-sync python infer.py \
-  --checkpoint path/to/Irodori-TTS-v4.1-Small/model.safetensors \
-  --ref-embed outputs/speaker_inversion/name/checkpoint_final.speaker.safetensors \
-  --text "こんにちは、私はAIです。これはSpeaker Inversion推論のテストです。" \
-  --output-wav outputs/sample_speaker_inversion.wav
-```
-
-### Output Duration
-
-v4-Small integrates duration prediction into inference.
-When `--seconds` is omitted, the runtime estimates the output length from the input
-text and enabled conditions, then generates audio for that estimated duration. Use
-`--duration-scale` to multiply the predicted length (`>1` longer, `<1` shorter). For
-exact control, pass `--seconds` manually.
-
-Older v2 checkpoints were trained with fixed-length 30-second targets. They remain
-supported by the current codebase and still accept manual `--seconds`, but forcing a
-non-default duration can reduce audio quality; prefer v4-Small for automatic
-or scaled duration control.
-
-### Sway Sampling
-
-For faster experimental inference, Sway Sampling can be combined with fewer Euler
-steps:
-
-```bash
-uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small \
-  --text "こんにちは、私はAIです。これは音声合成のテストです。" \
-  --ref-wav path/to/reference.wav \
-  --num-steps 6 \
-  --t-schedule-mode sway \
-  --sway-coeff -1.0 \
-  --output-wav outputs/sample_sway.wav
-```
-
-### Batch Inference and Progress Callbacks
-
-The Python API exposes `InferenceRuntime.synthesize_batch` for compatible requests.
-Both `synthesize` and `synthesize_batch` accept an optional
-`step_callback(completed_steps, num_steps)` for progress reporting and cancellation.
-The callback runs before each sampling step and once after the final step; raising
-an exception stops sampling. For a batch, progress describes the shared sampling loop.
-
-### Additional Inference Notes
-
-For tuning guidance and detailed explanations of inference options, see the
-[Parameter Guide](docs/parameters.md).
-
-## Training
-
-This section describes how to train **Irodori-TTS-v4.1-Small**. For training instructions
-for previous models, refer to the documentation in the corresponding version tags.
-
-### 1. Prepare the Training Manifest
-
-Encodes audio from a Hugging Face dataset into DACVAE latents and produces a JSONL manifest for training.
-
-```bash
-uv run --no-sync python prepare_manifest.py \
-  --dataset myorg/my_dataset \
-  --split train \
-  --audio-column audio \
-  --text-column text \
-  --caption-column caption \
-  --speaker-column speaker \
-  --output-manifest data/train_manifest.jsonl \
-  --latent-dir data/latents \
-  --device cuda
-```
-
-v4-Small learns from text, speaker/reference audio, and captions. Include `speaker_id` and
-`caption` where available so all three conditioning paths can be trained. A Speaker
-Inversion manifest does not require `speaker_id`, because the run learns one shared speaker
-embedding from the target-speaker samples.
-
-The manifest `caption` value may also be a list of strings; training randomly selects one
-non-empty caption each time that row is loaded.
-
-This produces a JSONL manifest with entries like:
-
-```json
-{"text": "こんにちは", "caption": "落ち着いた、近い距離感の女性話者", "latent_path": "data/latents/00001.pt", "speaker_id": "myorg/my_dataset:speaker_001", "num_frames": 750}
-```
-
-### 2. Full-Model Fine-Tuning
-
-Fine-tune v4-Small from its inference checkpoint on a single GPU:
-
-```bash
-uv run --no-sync python train.py \
-  --config configs/train_v4_small.yaml \
-  --manifest data/train_manifest.jsonl \
-  --output-dir outputs/irodori_tts \
-  --init-checkpoint path/to/Irodori-TTS-v4.1-Small/model.safetensors
-```
-
-The v4-Small config updates the RF body, duration predictor, and shared text/caption backbone
-jointly. `--init-checkpoint` loads the model weights and starts a new optimizer and schedule.
-Keep the checkpoint and its bundled `tokenizer/` directory together: training uses
-the bundled tokenizer and embedded text encoder configuration when available.
-See the [Parameter Guide](docs/parameters.md#duration-predictor) for duration predictor details.
-
-Multi-GPU DDP training:
-
-```bash
-uv run --no-sync torchrun --nproc_per_node 4 train.py \
-  --config configs/train_v4_small.yaml \
-  --manifest data/train_manifest.jsonl \
-  --output-dir outputs/irodori_tts \
-  --init-checkpoint path/to/Irodori-TTS-v4.1-Small/model.safetensors \
-  --device cuda
-```
-
-Training supports YAML config files with `model` and `train` sections. CLI arguments take precedence over YAML values. See `uv run --no-sync python train.py --help` for all available options.
-For a more detailed explanation of model and training config fields, see [Parameter Guide](docs/parameters.md).
-
-### 3. LoRA Fine-Tuning
-
-Start a new training run from released inference weights (`.safetensors`). This initializes only the model weights; optimizer / scheduler state starts fresh. The duration predictor is kept as part of the saved adapter by default.
-
-```bash
-uv run --no-sync python train.py \
-  --config configs/train_v4_small_lora.yaml \
-  --manifest data/train_manifest.jsonl \
-  --output-dir outputs/irodori_tts_lora \
-  --init-checkpoint path/to/Irodori-TTS-v4.1-Small/model.safetensors
-```
-
-The v4-Small LoRA config targets diffusion attention by default and saves the duration
-predictor with the adapter. To adapt the shared ModernBERT backbone, select the
-`pretrained_backbone_attn` or `pretrained_backbone_attn_mlp` target preset.
-
-LoRA target presets, adapter saving behavior, and resume details are covered in the
-[Parameter Guide](docs/parameters.md).
-
-### 4. Speaker Inversion
-
-Speaker Inversion trains only a small set of speaker embedding tokens while keeping the
-base Irodori-TTS model frozen. It is useful when you want a reusable speaker identity
-checkpoint instead of providing reference audio at every inference call.
-
-Prepare a manifest from the target speaker's audio, then initialize from v4-Small:
-
-```bash
-uv run --no-sync python train.py \
-  --config configs/train_v4_small_speaker_inversion.yaml \
-  --manifest data/target_speaker_manifest.jsonl \
-  --init-checkpoint path/to/Irodori-TTS-v4.1-Small/model.safetensors \
-  --output-dir outputs/speaker_inversion/name
-```
-
-The saved checkpoints are embedding-only `.speaker.safetensors` files, for example
-`outputs/speaker_inversion/name/checkpoint_final.speaker.safetensors`. Use that file
-with the base model during inference:
-
-```bash
-uv run --no-sync python infer.py \
-  --checkpoint path/to/Irodori-TTS-v4.1-Small/model.safetensors \
-  --ref-embed outputs/speaker_inversion/name/checkpoint_final.speaker.safetensors \
-  --text "こんにちは、これは学習した話者埋め込みを使った推論です。" \
-  --output-wav outputs/sample_speaker_inversion.wav
-```
-
-To continue from a saved embedding, set `speaker_inversion_init_embedding` in the
-config or pass `--speaker-inversion-init-embedding path/to/checkpoint.speaker.safetensors`.
-Full trainer `--resume` is intentionally not used for Speaker Inversion checkpoints.
-Enable `gradient_checkpointing: true` or pass `--gradient-checkpointing` if GPU memory is tight.
-
-### 5. Resume Interrupted Training
-
-Resume an existing training run from a training checkpoint. Full-model runs use `.pt`; LoRA runs use checkpoint directories. Both restore optimizer, scheduler, and step state.
-
-```bash
-uv run --no-sync python train.py \
-  --config configs/train_v4_small.yaml \
-  --manifest data/train_manifest.jsonl \
-  --output-dir outputs/irodori_tts \
-  --resume outputs/irodori_tts/checkpoint_0010000.pt
-```
-
-LoRA resume example:
-
-```bash
-uv run --no-sync python train.py \
-  --config configs/train_v4_small_lora.yaml \
-  --manifest data/train_manifest.jsonl \
-  --output-dir outputs/irodori_tts_lora \
-  --resume outputs/irodori_tts_lora/checkpoint_0010000
-```
-
-If you move a LoRA checkpoint to another environment and the original base-checkpoint path is no longer valid, pass `--init-checkpoint path/to/base_model.safetensors` together with `--resume` to override the saved base-model path.
-
-### 6. Convert a Training Checkpoint
-
-Convert a training checkpoint to inference-only safetensors format:
-
-```bash
-uv run --no-sync python convert_checkpoint_to_safetensors.py outputs/checkpoint_final.pt
-```
-
-LoRA adapter checkpoints can also be converted directly:
-
-```bash
-uv run --no-sync python convert_checkpoint_to_safetensors.py outputs/irodori_tts_lora/checkpoint_final
-```
-
-LoRA adapter checkpoints are merged into the base model automatically during conversion, so the exported `.safetensors` file is directly usable for inference. If you do not want to merge the adapter, pass the adapter directory directly to `infer.py --lora-adapter` or the matching Gradio field.
-
-For checkpoints with a pretrained text encoder, conversion also writes a `tokenizer/`
-directory beside the safetensors file and embeds the encoder architecture config in the file.
-Keep the safetensors file and `tokenizer/` directory together when publishing or moving the model.
-
-## Irodori-TTS-v4.1-Small-MF
-
-[Aratako/Irodori-TTS-v4.1-Small-MF](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF)
-is a MeanFlow-distilled version of
-[Aratako/Irodori-TTS-v4.1-Small](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small)
-for few-step generation. MeanFlow inference defaults to four sampling steps.
-
-The condition encoders and duration predictor are frozen during distillation, while the entire
-student DiT, including the added interval-length embedding, is trained. MeanFlow checkpoints
-are detected automatically by the CLI and UI.
-
-```bash
-uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small-MF \
-  --text "こんにちは、私はAIです。これは音声合成のテストです。" \
-  --ref-wav path/to/reference.wav \
-  --output-wav outputs/sample_meanflow.wav
-```
-
-Distillation uses `configs/train_v4_small_meanflow.yaml`:
-
-```bash
-uv run --no-sync python train.py \
-  --config configs/train_v4_small_meanflow.yaml \
-  --manifest data/train_manifest.jsonl \
-  --output-dir outputs/irodori_v4_1_meanflow
-```
-
-Set `train.teacher_checkpoint` in the config before starting. See the
-[MeanFlow guide](docs/meanflow.md) for inference and distillation details.
-
-## Quantization
-
-Quantized variants of Irodori-TTS reduce the memory required by the TTS model during
-inference. Pre-quantized v4-Small checkpoints are available from
-[Aratako/Irodori-TTS-v4.1-Small-Quantized](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-Quantized).
-Select a variant by appending its subdirectory name to the Hugging Face repository ID:
-
-```bash
-uv run --no-sync python infer.py \
-  --hf-checkpoint Aratako/Irodori-TTS-v4.1-Small-Quantized/int8-weight-only \
-  --model-device cpu \
-  --codec-device cpu \
-  --model-precision fp32 \
-  --text "こんにちは、私はAIです。" \
-  --no-ref \
-  --output-wav outputs/sample_int8.wav
-```
-
-Available schemes are `int8-weight-only` (W8A16), `int8-dynamic` (W8A8),
-`int4-weight-only` (W4A16, group size 128 by default), `float8-weight-only` (FP8 weights
-and BF16 activations), and `float8-dynamic` (FP8 weights and activations).
-INT4 weight-only uses the CUDA tinygemm kernel and requires compute capability 8.0 or newer.
-Only the selected model variant and its tokenizer assets are downloaded.
-
-`--model-precision` controls the unquantized layers and floating-point activations;
-quantized weights retain their stored quantization format. Use `fp32` on CPU/MPS.
-INT4 and FP8 execution requires compatible hardware; the example above uses INT8 on CPU.
-
-To quantize another compatible inference checkpoint locally, use
-`quantize_checkpoint.py`. INT8 weight-only is the default:
-
-```bash
-uv run --no-sync python quantize_checkpoint.py path/to/model.safetensors \
-  --quantization int8-weight-only \
-  --output path/to/quantized/model.safetensors
-```
-
-The default `core` profile quantizes the attention and MLP weights in the text,
-speaker, and diffusion Transformer blocks. Projectors, AdaLN, duration prediction,
-and the codec remain unquantized. `--profile all-linear` is available for more aggressive
-experimentation.
-
-Dynamic `--lora-adapter` inference is supported with quantized base checkpoints.
-Train the adapter against the matching full-precision base model.
-
-## Project Structure
-
-```text
-Irodori-TTS-nonWatermark/
-├── train.py                    # Training entry point (DDP support)
-├── infer.py                    # CLI inference
-├── gradio_app.py               # Gradio web UI
-├── gradio_app_voicedesign.py   # Gradio web UI for VoiceDesign checkpoints
-├── prepare_manifest.py         # Dataset -> DACVAE latent preprocessing
-├── convert_checkpoint_to_safetensors.py  # Checkpoint converter
-├── quantize_checkpoint.py      # torchao checkpoint quantization
-│
-├── docs/
-│   ├── meanflow.md           # MeanFlow inference and distillation guide
-│   └── parameters.md         # Detailed parameter guide
-│
-├── irodori_tts/                # Core library
-│   ├── attention.py            # Mask-aware SDPA and optional FlashAttention-3 dispatch
-│   ├── model.py                # TextToLatentRFDiT architecture
-│   ├── meanflow.py             # MeanFlow target construction and sampling
-│   ├── rf.py                   # Rectified Flow utilities & Euler CFG sampling
-│   ├── codec.py                # DACVAE codec wrapper
-│   ├── dataset.py              # Dataset and collator
-│   ├── tokenizer.py            # Pretrained LLM tokenizer wrapper
-│   ├── config.py               # Model and training config dataclasses
-│   ├── inference_runtime.py    # Cached, thread-safe inference runtime
-│   ├── lora.py                 # PEFT LoRA integration helpers
-│   ├── quantization.py         # torchao checkpoint serialization/load helpers
-│   ├── speaker_inversion.py    # Speaker Inversion embedding save/load helpers
-│   ├── text_normalization.py   # Japanese text normalization
-│   ├── optim.py                # Muon + AdamW optimizer
-│   └── progress.py             # Training progress tracker
-│
-└── configs/
-    ├── train_v4_small.yaml                    # Irodori-TTS-v4-Small training config
-    ├── train_v4_small_duration.yaml           # v4.1-Small duration-only update
-    ├── train_v4_small_meanflow.yaml           # v4.1-Small MeanFlow distillation
-    ├── train_v4_small_lora.yaml               # v4-Small LoRA fine-tuning config
-    ├── train_v4_small_speaker_inversion.yaml  # v4-Small Speaker Inversion config
-    ├── train_v4_large.yaml                    # v4-Large body training
-    ├── train_v4_large_duration.yaml           # v4-Large duration predictor training
-    ├── train_500m_v3_phase1_body.yaml        # 500M v3 body training config
-    ├── train_500m_v3_phase2_duration.yaml    # 500M v3 duration-predictor training config
-    ├── train_500m_v3_voice_design_phase1_body.yaml     # 600M v3 VoiceDesign body config
-    ├── train_500m_v3_voice_design_phase2_duration.yaml # 600M v3 VoiceDesign duration config
-    ├── train_500m_v3_voice_design_lora.yaml            # 600M v3 VoiceDesign RF+duration LoRA config
-    ├── train_500m_v3_lora.yaml               # 500M v3 LoRA fine-tuning config
-    ├── train_500m_v3_speaker_inversion.yaml  # 500M v3 Speaker Inversion config
-    ├── train_500m_v2.yaml                    # 500M v2 backward-compatible model config
-    ├── train_500m_v2_lora.yaml               # 500M v2 LoRA fine-tuning config
-    ├── train_500m_v2_voice_design.yaml       # 500M v2 VoiceDesign full fine-tuning config
-    ├── train_500m_v2_voice_design_lora.yaml  # 500M v2 VoiceDesign LoRA fine-tuning config
-    ├── train_500m.yaml                       # 500M v1 model config
-    └── train_2.5b.yaml                       # 2.5B parameter model config
-```
-
-## License
-
-- **Code**: [MIT License](LICENSE)
-- **Model Weights**: Please refer to the [Irodori-TTS-v4.1-Small model card](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small) for licensing details
-
-## Acknowledgments
-
-This project builds upon the following works:
-
-- [Echo-TTS](https://jordandarefsky.com/blog/2025/echo/) — Architecture and training design reference
-- [dots.tts](https://github.com/studio-dots-ai/dots.tts) — MeanFlow implementation reference
-- [DACVAE](https://github.com/facebookresearch/dacvae) — Audio VAE
-
-## Citation
-
-```bibtex
-@misc{irodori-tts,
-  author = {Chihiro Arata},
-  title = {Irodori-TTS: A Flow Matching-based Text-to-Speech Model with Emoji-driven Style Control},
-  year = {2026},
-  publisher = {GitHub},
-  journal = {GitHub repository},
-  howpublished = {\url{https://github.com/Aratako/Irodori-TTS}}
-}
-```
-
-## Sponsors
-
-Thank you to our sponsors for supporting the development of Irodori-TTS!
-
-- [オナカユル](https://github.com/onaka-yurusugi)
-- [黒神](https://github.com/kokushin)
+Code: [MIT](LICENSE). See each model card for the weights' license. This project builds on [Echo-TTS](https://jordandarefsky.com/blog/2025/echo/), [dots.tts](https://github.com/studio-dots-ai/dots.tts), and [DACVAE](https://github.com/facebookresearch/dacvae). Upstream model authors and contributors are credited in [Aratako/Irodori-TTS](https://github.com/Aratako/Irodori-TTS).
