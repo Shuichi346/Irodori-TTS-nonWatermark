@@ -10,9 +10,26 @@ The adjacent Server fork is updated separately through official server `274f55f`
 
 Verification covers offline tiny models rather than the released pretrained checkpoint. MPS RF and MeanFlow sampling passed with two batched rows, unequal lengths and progress callbacks. Gradio started on localhost and its Voice caption and continuation forms appeared in the built-in browser. All CLI help commands and the wheel build passed; the wheel contains the training modules and no SilentCipher wrapper. The fork-specific regression test checks exact codec output for two requests with two candidates, both decode modes and tail trimming on/off, including the absence of watermark messages/stages. The macOS dataset worker fixture is module-scoped so spawn can pickle it. The single-host CPU distributed test uses static IPv4 rendezvous and the macOS loopback interface: the default standalone rendezvous stalled in an IPv6 reverse-DNS lookup on this host. This changes only the test launcher, not training behavior. [PyTorch documents explicit Gloo interface selection](https://docs.pytorch.org/docs/2.15/distributed.html#choosing-the-network-interface-to-use).
 
-The current lock still contains PEFT 0.18.1 while approval to update this dependency is pending. With the preserved TorchAO 0.18, that PEFT version imports the removed `LinearActivationQuantizedTensor` and fails LoRA operations. [PEFT 0.21.0 officially adds TorchAO 0.18 support](https://github.com/huggingface/peft/releases/tag/v0.21.0). A separate temporary installation of PEFT 0.21.0 passed the 176-test core suite's coverage (3 GPU-only skips), including the rerun end-to-end test after the local rendezvous fix. The actual locked environment has not yet been changed to that candidate; ordinary LoRA use remains blocked until the dependency decision is applied. The server's locked PEFT 0.19.1 also needs a compatible version for runtime adapters; its 155 passing server tests substitute the synthesis boundary and do not establish real LoRA compatibility.
+PEFT 0.21.0 is now locked in both the core and server. Older PEFT versions imported
+`LinearActivationQuantizedTensor`, which TorchAO 0.18 removed; that failed even ordinary
+LoRA setup when TorchAO was installed. [PEFT 0.21.0 officially supports TorchAO 0.18](https://github.com/huggingface/peft/releases/tag/v0.21.0).
+Both core dependency manifests require `peft>=0.21.0,<0.22.0`, with the tested exact
+version in `uv.lock`. The server declares the same requirement directly so its existing
+published v5 core revision also receives the fix through normal locked sync. No new
+core publication or local editable override is needed for the server's PEFT update.
+All unrelated package records, PyTorch/audio ranges, and backend sources are preserved.
 
-Ruff lint/format, `git diff --check`, `uv lock --check --offline`, and the locked macOS CPU sync dry-run passed. Unrelated package pins were retained; the current lock change only records the Gradio 6 minimum. CLI help, wheel packaging, MPS sampling and browser checks described above passed with the installed stack.
+With PEFT 0.21.0 installed by ordinary locked sync (Python 3.13.15, PyTorch 2.15.0,
+Transformers 5.12.1), the full core suite passed: 176 tests, including the training/export/
+inference and LoRA end-to-end path, with 3 accelerator-specific skips. Ruff lint/format,
+lock consistency and the native CPU-extra sync plan passed. The server environment also
+loaded a real saved tiny-model adapter on CPU and MPS, produced finite outputs that
+differed from the base model, reused cached adapters exactly, and restored the base output
+after disabling the adapter. Sampling and adapter operations were real; the codec boundary
+was substituted. Released-model speech quality and full-scale adapter training were not
+evaluated.
+
+Ruff lint/format, `git diff --check`, `uv lock --check --offline`, and the locked macOS CPU sync dry-run passed. Unrelated package pins were retained; the v5 dependency changes record the Gradio 6 minimum and the PEFT compatibility requirement. CLI help, wheel packaging, MPS sampling and browser checks described above passed with the installed stack.
 
 The initial sandbox run could not allocate PyTorch shared memory; tests requiring model construction were subsequently run outside that restriction. No released v5 model or codec was downloaded, and pretrained speech quality, full-scale training, GPU quantization and non-macOS execution were not evaluated.
 

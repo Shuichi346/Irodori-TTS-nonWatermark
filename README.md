@@ -55,14 +55,13 @@ uv sync --locked --python 3.13 --extra cpu
 
 For an existing checkout, run the same sync command after updating.
 
-**LoRA limitation:** the current lock selects PEFT 0.18.1 with TorchAO 0.18.0, a combination that fails LoRA operations. LoRA training and runtime adapters remain unavailable with this lock; see [verification and remaining limits](NOTES.md#2026-12-11--v5-integration).
-
 | Package | Allowed range | Locked macOS version |
 | --- | --- | --- |
 | PyTorch | `>=2.11.0,<2.16.0` | 2.15.0 |
 | TorchAudio | `>=2.11.0,<2.12.0` | 2.11.1 |
 | TorchCodec | `>=1.0.0,<1.1.0` | 1.0.0 |
 | TorchAO (backend extras) | `>=0.18.0,<0.19.0` | 0.18.0 |
+| PEFT | `>=0.21.0,<0.22.0` | 0.21.0 |
 
 Select exactly one backend extra:
 
@@ -218,7 +217,7 @@ The public API is imported from `irodori_tts.inference_runtime`. v5 uses `voice_
 
 ## Training and quantization
 
-See [docs/training.md](docs/training.md) for dataset preparation, recipes and commands, and [docs/parameters.md](docs/parameters.md) for configuration fields. LoRA training and adapter loading are subject to the dependency limitation under [Installation](#installation).
+See [docs/training.md](docs/training.md) for dataset preparation, recipes and commands, and [docs/parameters.md](docs/parameters.md) for configuration fields.
 
 1. `prepare_manifest.py` encodes a dataset into DACVAE latents and a JSONL manifest. Each row needs a transcript; Voice and Style caption lists are optional, and speaker identifiers enable reference conditioning.
 2. `configs/train_v5_small.yaml` trains the RF model, from scratch or initialized from published v4.1 weights.

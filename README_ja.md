@@ -55,14 +55,13 @@ uv sync --locked --python 3.13 --extra cpu
 
 既存のチェックアウトでは、更新後に同じ同期コマンドを実行してください。
 
-**LoRAの制限:** 現在のロックはPEFT 0.18.1とTorchAO 0.18.0の組み合わせで、LoRA処理が失敗します。このロックでは、LoRA学習と実行時のアダプター利用は未対応です。[検証結果と残る制限](NOTES.md#2026-12-11--v5-integration) を参照してください。
-
 | パッケージ | 許容範囲 | macOSのロック済みバージョン |
 | --- | --- | --- |
 | PyTorch | `>=2.11.0,<2.16.0` | 2.15.0 |
 | TorchAudio | `>=2.11.0,<2.12.0` | 2.11.1 |
 | TorchCodec | `>=1.0.0,<1.1.0` | 1.0.0 |
 | TorchAO（バックエンド用extra） | `>=0.18.0,<0.19.0` | 0.18.0 |
+| PEFT | `>=0.21.0,<0.22.0` | 0.21.0 |
 
 バックエンド用extraは、次のいずれか1つを選択します。
 
@@ -218,7 +217,7 @@ for index, result in enumerate(results):
 
 ## 学習と量子化
 
-データ準備・学習レシピ・コマンドは [docs/training.md](docs/training.md)、設定項目は [docs/parameters.md](docs/parameters.md) を参照してください。LoRA学習とアダプターの読み込みには、[インストール](#インストール) に記載した依存関係の制限があります。
+データ準備・学習レシピ・コマンドは [docs/training.md](docs/training.md)、設定項目は [docs/parameters.md](docs/parameters.md) を参照してください。
 
 1. `prepare_manifest.py` でデータセットをDACVAE潜在表現とJSONLマニフェストに変換します。各行には書き起こしが必要です。Voice・Styleキャプションのリストは任意です。話者IDがあると参照条件を使って学習できます。
 2. `configs/train_v5_small.yaml` でRFモデルを学習します。最初から学習するか、公開済みv4.1の重みを初期値にできます。
