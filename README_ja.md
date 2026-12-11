@@ -20,7 +20,7 @@ Flow Matchingベースの音声合成モデル **Irodori-TTS v5** の学習・�
 
 モデルの重み・音声サンプル: [Aratako/Irodori-TTS-v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)。フォーク元: [Aratako/Irodori-TTS](https://github.com/Aratako/Irodori-TTS)。
 
-OpenAI互換APIには [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark) を使用します。現在のv5構成では、この更新済みチェックアウトをローカル接続します。起動前にサーバーのREADMEに従ってセットアップしてください。
+OpenAI互換APIには [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark) を使用します。サーバーのlockedセットアップで公開済みのv5 nonWatermark推論ライブラリを導入できます。セットアップ方法はサーバーのREADMEを参照してください。
 
 ## 主な機能
 

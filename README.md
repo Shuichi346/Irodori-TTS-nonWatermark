@@ -20,7 +20,7 @@ This code supports **v5 checkpoints only**. Earlier checkpoints cannot be used f
 
 Model weights and samples: [Aratako/Irodori-TTS-v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small). Upstream: [Aratako/Irodori-TTS](https://github.com/Aratako/Irodori-TTS).
 
-For an OpenAI-compatible API, see [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark). Its current v5 setup uses this updated checkout locally; follow the server README before starting it.
+For an OpenAI-compatible API, see [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark). Its locked setup installs the published v5 nonWatermark inference library; follow the server README for setup.
 
 ## Features
 
